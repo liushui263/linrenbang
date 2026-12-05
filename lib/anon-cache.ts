@@ -22,3 +22,28 @@ export function visitorVariant(get: (name: string) => string | undefined) {
   const noticeOff = zip !== undefined && get("lrb_notice_off") === zip ? "1" : "";
   return `${zip ?? "~"}|${area}|${noticeOff}`;
 }
+
+/** next.config 的 headers() 用的页面路径（和 CACHEABLE_PAGE 一致；/ask/new 排除） */
+export const CACHEABLE_SOURCES = ["/", "/provider/:id", "/ask", "/ask/:id((?!new$)[^/]+)", "/season/:id", "/privacy", "/terms"];
+
+/**
+ * 缓存头必须由 Vercel 的路由配置（next.config headers）加，middleware 加在响应上的头 CDN 不认
+ * （实测上线后一直 MISS）。只给没有 Supabase 登录 cookie 的请求加，登录用户永远不缓存。
+ * Supabase 登录 cookie 名是 sb-<项目 ref>-auth-token，太长时分成 .0 .1 ... 几段。
+ */
+export function anonCacheHeaders(supabaseUrl: string | undefined) {
+  if (!supabaseUrl) return [];
+  let ref: string;
+  try {
+    ref = new URL(supabaseUrl).hostname.split(".")[0];
+  } catch {
+    return [];
+  }
+  const authCookie = `sb-${ref}-auth-token`;
+  const missing = [authCookie, ...[0, 1, 2, 3, 4].map((i) => `${authCookie}.${i}`)].map((key) => ({ type: "cookie" as const, key }));
+  return CACHEABLE_SOURCES.map((source) => ({
+    source,
+    missing,
+    headers: [{ key: "Vercel-CDN-Cache-Control", value: ANON_CDN_CACHE }],
+  }));
+}
