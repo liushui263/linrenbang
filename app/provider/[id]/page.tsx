@@ -67,12 +67,12 @@ export default async function ProviderPage({ params }: Props) {
   const sameArea = (r: PublicRecommendation) => !!loc.area && r.recommender_area === loc.area;
   const sorted = [...recs].sort((a, b) => Number(sameArea(b)) - Number(sameArea(a)));
 
-  // 执照照片在私有桶里，用临时链接展示
+  // 执照照片在私有桶里，用临时链接展示；没登录的访客看的页面会被 CDN 缓存最多约 15 分钟，链接给 1 小时
   let licenseUrl: string | null = null;
   const admin = createAdminClient();
   const { data: priv } = await admin.from("providers").select("license_photo_url, owner_user_id").eq("id", p.id).single();
   if (priv?.license_photo_url) {
-    const { data } = await admin.storage.from("licenses").createSignedUrl(priv.license_photo_url, 60 * 10);
+    const { data } = await admin.storage.from("licenses").createSignedUrl(priv.license_photo_url, 60 * 60);
     licenseUrl = data?.signedUrl ?? null;
   }
   const isOwner = !!user && priv?.owner_user_id === user.id;
