@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ANON_CDN_CACHE, VARIANT_PARAM, isCacheablePage, visitorVariant } from "@/lib/anon-cache";
+import { VARIANT_PARAM, isCacheablePage, visitorVariant } from "@/lib/anon-cache";
 import { updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -27,7 +27,8 @@ export async function middleware(request: NextRequest) {
     if (!isRead || !isCacheablePage(pathname)) return NextResponse.next();
     const url = request.nextUrl.clone();
     url.searchParams.set(VARIANT_PARAM, visitorVariant((n) => request.cookies.get(n)?.value));
-    return NextResponse.rewrite(url, { headers: { "Vercel-CDN-Cache-Control": ANON_CDN_CACHE } });
+    // 缓存头由 next.config headers() 加；这里只把 cookie 组合编进网址，让不同 Zip/片区各有一份缓存
+    return NextResponse.rewrite(url);
   }
 
   // 登录用户自己带了这个参数（比如复制了别人的网址），去掉，免得拿到没登录时的缓存页

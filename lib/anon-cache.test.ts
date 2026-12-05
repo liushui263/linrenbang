@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CITY_NOTICE_COOKIE } from "@/constants/cities";
 import { AREA_COOKIE } from "@/constants/site";
-import { isCacheablePage, visitorVariant } from "./anon-cache";
+import { anonCacheHeaders, isCacheablePage, visitorVariant } from "./anon-cache";
 
 const jar = (c: Record<string, string>) => (n: string) => c[n];
 
@@ -28,5 +28,17 @@ describe("visitorVariant", () => {
     expect(visitorVariant(jar({ lrb_zip: "77494", lrb_area: "Katy" }))).toBe("77494|Katy|");
     expect(visitorVariant(jar({ lrb_zip: "10001", lrb_notice_off: "10001" }))).toBe("10001||1");
     expect(visitorVariant(jar({ lrb_zip: "10001", lrb_notice_off: "60601" }))).toBe("10001||");
+  });
+});
+
+describe("anonCacheHeaders", () => {
+  it("没配 Supabase 就不加缓存头", () => {
+    expect(anonCacheHeaders(undefined)).toEqual([]);
+  });
+  it("只给没有登录 cookie 的请求加，cookie 名按 Supabase 项目 ref", () => {
+    const rules = anonCacheHeaders("https://abcd1234.supabase.co");
+    expect(rules.map((r) => r.source)).toContain("/provider/:id");
+    expect(rules[0].missing.map((m) => m.key)).toEqual(expect.arrayContaining(["sb-abcd1234-auth-token", "sb-abcd1234-auth-token.0"]));
+    expect(rules[0].headers[0].key).toBe("Vercel-CDN-Cache-Control");
   });
 });
